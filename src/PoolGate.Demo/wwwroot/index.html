@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PoolGate - many clients, few PostgreSQL connections</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cream: #f1eee8; --ink: #0b0b0b; --muted: #5d5a55; --line: #d5cec2; --idle: #cbc4b8; --teal: #0e4f4a; --amber: #b98722;
+      --coral: #ff6f5e; --red: #b23222;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--cream); color: var(--ink); font: 15px/1.5 "Inter Tight", system-ui, sans-serif; }
+    main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 48px; }
+    h1, h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; margin: 0; line-height: 1.1; }
+    h1 { font-size: 54px; }
+    h2 { font-size: 27px; }
+    header p { margin: 6px 0 26px; color: var(--muted); max-width: 760px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+    #map { width: 100%; display: block; }
+    #map text { font: 500 13px "Inter Tight", system-ui, sans-serif; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 14px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 13.5px; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
+    section + section { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--line); }
+    .below { margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--line); }
+    dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 16px; margin: 12px 0 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .bad { color: var(--red); }
+    .ratio { font: 44px/1.05 "Instrument Serif", Georgia, serif; margin-top: 8px; }
+    .note { color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
+    label { display: flex; justify-content: space-between; margin-top: 12px; }
+    input[type=range] { width: 100%; margin: 8px 0 0; accent-color: var(--teal); }
+    button { font: 500 14px "Inter Tight", system-ui, sans-serif; border-radius: 5px; padding: 10px 16px; border: 1px solid var(--teal); background: var(--teal); color: #fff; cursor: pointer; margin-top: 14px; }
+    button:disabled { opacity: .5; cursor: default; }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+    #error { color: var(--red); margin: 18px 0 0; }
+    #error:empty { display: none; }
+    @media (max-width: 860px) { main { padding: 24px 16px 40px; } .layout { grid-template-columns: minmax(0, 1fr); gap: 30px; } h1 { font-size: 44px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PoolGate</h1>
+    <p>Each dot is a client with its own PostgreSQL connection to the proxy. The boxes are the only connections that PostgreSQL has. A line shows who holds one right now.</p>
+  </header>
+  <div class="layout">
+    <div>
+      <svg id="map" role="img" aria-label="Clients and the server connections they hold"></svg>
+      <ul class="legend">
+        <li><i style="background:var(--idle)"></i>idle</li>
+        <li><i style="background:var(--amber)"></i>waiting for a connection</li>
+        <li><i style="background:var(--teal)"></i>in a transaction</li>
+        <li><i style="background:var(--coral)"></i>about to crash</li>
+      </ul>
+      <section class="below">
+        <h2>Vanishing clients</h2>
+        <p class="note" id="crash-note">Eight clients open a transaction, write a row, change a setting, and are cut off in the middle of a statement.</p>
+        <button id="crash">Crash 8 clients</button>
+      </section>
+    </div>
+    <div>
+      <section>
+        <h2>Sharing</h2>
+        <div class="ratio" id="ratio">-</div>
+        <dl>
+          <dt>Counted by PostgreSQL now</dt><dd id="counted">-</dd>
+          <dt>Most at any time</dt><dd id="most">-</dd>
+          <dt>Clients waiting</dt><dd id="waiting">-</dd>
+        </dl>
+        <label for="clients"><span>Demo clients</span><span id="chosen">-</span></label>
+        <input id="clients" type="range" min="0" max="400" step="20">
+      </section>
+      <section>
+        <h2>Every answer is checked</h2>
+        <dl>
+          <dt>Transactions checked</dt><dd id="transactions">-</dd>
+          <dt>Wrong answers</dt><dd id="wrong">-</dd>
+          <dt>Traces of other clients</dt><dd id="traces">-</dd>
+          <dt>Errors</dt><dd id="errors">-</dd>
+        </dl>
+      </section>
+      <p id="error" role="alert"></p>
+    </div>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const count = n => n.toLocaleString('en');
+  let busy = false, dragging = false;
+
+  function draw(proxy) {
+    const pool = proxy.pools[0], clients = proxy.clients, width = $('map').clientWidth;
+    const columns = width < 500 ? 16 : 25, step = width / columns, radius = Math.min(step * .3, 7);
+    const rows = Math.max(4, Math.ceil(Math.max(clients.length, 120) / columns)), bottom = rows * step + 90, boxes = pool.size;
+    const gap = 12, box = (width - gap * (boxes - 1)) / boxes, high = 62;
+    const at = i => [(i % columns + .5) * step, (Math.floor(i / columns) + .5) * step];
+    const place = new Map(clients.map((c, i) => [c.id, at(i)]));
+    const crashing = new Set(clients.filter(c => c.applicationName === 'crashing').map(c => c.id));
+    const holders = new Set(pool.servers.map(s => s.client));
+    const colour = c => crashing.has(c.id) ? 'var(--coral)' : holders.has(c.id) ? 'var(--teal)' : c.state === 'idle' ? 'var(--idle)' : c.state === 'waiting' ? 'var(--amber)' : 'var(--teal)';
+    let lines = '', dots = '', servers = '';
+    for (const c of clients) {
+      const [x, y] = place.get(c.id);
+      dots += `<circle cx="${x}" cy="${y}" r="${radius}" fill="${colour(c)}"><title>client ${c.id}: ${c.state}</title></circle>`;
+    }
+    for (let i = 0; i < boxes; i++) {
+      const s = pool.servers[i], x = i * (box + gap), holder = s && place.get(s.client);
+      if (holder) {
+        const cx = x + box / 2, stroke = crashing.has(s.client) ? 'var(--coral)' : 'var(--teal)';
+        lines += `<path d="M${holder[0]} ${holder[1]}C${holder[0]} ${bottom - 40} ${cx} ${bottom - 70} ${cx} ${bottom}" fill="none" stroke="${stroke}" stroke-width="2"/>`;
+      }
+      const busyBox = !!holder;
+      servers += `<rect x="${x + 1}" y="${bottom}" width="${box - 2}" height="${high}" rx="6" fill="${busyBox ? 'var(--teal)' : 'none'}" stroke="${s ? 'var(--teal)' : 'var(--line)'}" stroke-width="1.5"/>
+        <text x="${x + box / 2}" y="${bottom + 26}" text-anchor="middle" fill="${busyBox ? '#fff' : 'var(--ink)'}">${s ? 'pid ' + s.backendPid : 'not open'}</text>
+        <text x="${x + box / 2}" y="${bottom + 45}" text-anchor="middle" fill="${busyBox ? '#fff' : 'var(--muted)'}" style="font-weight:400">${!s ? '' : holder ? 'client ' + s.client : s.state}</text>`;
+    }
+    $('map').setAttribute('height', bottom + high + 2);
+    $('map').innerHTML = lines + dots + servers;
+  }
+
+  function show(id, value, bad) { $(id).textContent = count(value); $(id).classList.toggle('bad', !!bad); }
+
+  function render({ proxy, postgres, traffic }) {
+    const pool = proxy.pools[0];
+    draw(proxy);
+    $('ratio').textContent = `${count(proxy.clients.length)} clients, ${pool.servers.length} connection${pool.servers.length === 1 ? '' : 's'}`;
+    $('counted').textContent = postgres.error ?? `${postgres.connections} of ${pool.size} allowed`;
+    show('most', postgres.most, postgres.most > pool.size);
+    show('waiting', pool.waiting);
+    show('transactions', traffic.transactions);
+    show('wrong', traffic.wrong, traffic.wrong);
+    show('traces', traffic.traces, traffic.traces);
+    show('errors', traffic.errors, traffic.errors);
+    if (!dragging) { $('clients').value = traffic.clients; $('chosen').textContent = traffic.clients; }
+    const crash = traffic.lastCrash;
+    if (crash && !busy) {
+      $('crash-note').textContent = `${crash.clients} clients were cut off. ${crash.rowsLeft === 0 ? 'None' : crash.rowsLeft} of their rows ${crash.rowsLeft === 1 ? 'is' : 'are'} left, and the next client had its answer after ${count(crash.millisecondsToRecover)} ms.`;
+    }
+  }
+
+  async function refresh() {
+    try {
+      render(await (await fetch('/demo/state')).json());
+      if ($('error').dataset.offline) { $('error').textContent = ''; delete $('error').dataset.offline; }
+    } catch {
+      $('error').textContent = 'The demo server is not answering.';
+      $('error').dataset.offline = '1';
+    }
+    setTimeout(refresh, 250);
+  }
+
+  async function act(method, path) {
+    $('error').textContent = '';
+    try {
+      const response = await fetch(path, { method });
+      if (!response.ok) $('error').textContent = (await response.json()).detail ?? 'That did not work.';
+    } catch { $('error').textContent = 'The demo server is not answering.'; }
+  }
+
+  $('clients').oninput = e => { dragging = true; $('chosen').textContent = e.target.value; };
+  $('clients').onchange = async e => { await act('PUT', `/demo/clients/${e.target.value}`); dragging = false; };
+  $('crash').onclick = async () => {
+    busy = $('crash').disabled = true;
+    $('crash-note').textContent = 'The clients are holding their transactions open...';
+    await act('POST', '/demo/crash');
+    busy = $('crash').disabled = false;
+  };
+  refresh();
+</script>
+</body>
+</html>

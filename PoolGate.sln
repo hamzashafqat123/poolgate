@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{A73629D8-E5CC-4723-BCD4-74DCF423CD36}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoolGate.Core", "src\PoolGate.Core\PoolGate.Core.csproj", "{973492B5-EDF9-4F82-98DB-82EA884FDF04}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoolGate.Proxy", "src\PoolGate.Proxy\PoolGate.Proxy.csproj", "{A2AAAFBC-01ED-4D51-BB7F-FD7F2014B79C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoolGate.LocalPostgres", "src\PoolGate.LocalPostgres\PoolGate.LocalPostgres.csproj", "{339541B8-AD05-4BBE-B7D0-A7703DB335EB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoolGate.Demo", "src\PoolGate.Demo\PoolGate.Demo.csproj", "{1E30F72F-C87B-4631-8070-9F57DE6887A4}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{C7795147-8431-4DDB-A247-5BD0AA2FDA94}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoolGate.Tests", "tests\PoolGate.Tests\PoolGate.Tests.csproj", "{71EA59D6-532B-402B-8443-330D63859D6D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{973492B5-EDF9-4F82-98DB-82EA884FDF04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{973492B5-EDF9-4F82-98DB-82EA884FDF04}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{973492B5-EDF9-4F82-98DB-82EA884FDF04}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{973492B5-EDF9-4F82-98DB-82EA884FDF04}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A2AAAFBC-01ED-4D51-BB7F-FD7F2014B79C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A2AAAFBC-01ED-4D51-BB7F-FD7F2014B79C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A2AAAFBC-01ED-4D51-BB7F-FD7F2014B79C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A2AAAFBC-01ED-4D51-BB7F-FD7F2014B79C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{339541B8-AD05-4BBE-B7D0-A7703DB335EB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{339541B8-AD05-4BBE-B7D0-A7703DB335EB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{339541B8-AD05-4BBE-B7D0-A7703DB335EB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{339541B8-AD05-4BBE-B7D0-A7703DB335EB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1E30F72F-C87B-4631-8070-9F57DE6887A4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1E30F72F-C87B-4631-8070-9F57DE6887A4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1E30F72F-C87B-4631-8070-9F57DE6887A4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1E30F72F-C87B-4631-8070-9F57DE6887A4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{71EA59D6-532B-402B-8443-330D63859D6D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{71EA59D6-532B-402B-8443-330D63859D6D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{71EA59D6-532B-402B-8443-330D63859D6D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{71EA59D6-532B-402B-8443-330D63859D6D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{973492B5-EDF9-4F82-98DB-82EA884FDF04} = {A73629D8-E5CC-4723-BCD4-74DCF423CD36}
+		{A2AAAFBC-01ED-4D51-BB7F-FD7F2014B79C} = {A73629D8-E5CC-4723-BCD4-74DCF423CD36}
+		{339541B8-AD05-4BBE-B7D0-A7703DB335EB} = {A73629D8-E5CC-4723-BCD4-74DCF423CD36}
+		{1E30F72F-C87B-4631-8070-9F57DE6887A4} = {A73629D8-E5CC-4723-BCD4-74DCF423CD36}
+		{71EA59D6-532B-402B-8443-330D63859D6D} = {C7795147-8431-4DDB-A247-5BD0AA2FDA94}
+	EndGlobalSection
+EndGlobal

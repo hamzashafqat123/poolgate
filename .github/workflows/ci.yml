@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore PoolGate.sln
+
+      - name: Lint (dotnet format)
+        run: dotnet format PoolGate.sln --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build PoolGate.sln --no-restore -c Release
+
+      # One test kills PostgreSQL. It downloads and starts a server of its own for that.
+      - name: Test against PostgreSQL 16
+        run: dotnet test PoolGate.sln --no-build -c Release --logger "console;verbosity=normal"
+        env:
+          POOLGATE_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres;Database=postgres
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: build-test
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start PostgreSQL and PoolGate
+        run: docker compose up --build --detach --wait --wait-timeout 180
+
+      - name: Many clients share four connections
+        run: bash scripts/smoke.sh
+
+      - name: psql can log in through the proxy
+        run: |
+          answer=$(docker compose exec -T -e PGPASSWORD=local-demo-only postgres \
+            psql -h app -p 6410 -U demo -d shop -Atc "SELECT 'hello from ' || current_user")
+          test "$answer" = "hello from poolgate_shop"
+
+      - name: PoolGate survives a killed PostgreSQL
+        run: |
+          started=$(docker inspect --format '{{.State.StartedAt}}' "$(docker compose ps -q app)")
+          docker compose kill postgres
+          docker compose up --detach --no-recreate --wait --wait-timeout 180
+          test "$started" = "$(docker inspect --format '{{.State.StartedAt}}' "$(docker compose ps -q app)")"
+          bash scripts/smoke.sh
+
+      - name: Logs
+        if: always()
+        run: docker compose logs --tail 40

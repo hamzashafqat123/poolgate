@@ -1,0 +1,37 @@
+# PoolGate and a real PostgreSQL 16. Page: http://localhost:8210, proxy: localhost:6410
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      # Local demo only. The port is not published outside this compose network.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during first-time setup the server answers only on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Admin: Host=postgres;Username=postgres;Password=${POSTGRES_PASSWORD:-local-demo-only};Database=postgres
+    # Longer than the 30 s that running transactions may take to finish.
+    stop_grace_period: 45s
+    ports:
+      - "127.0.0.1:8210:8080" # no sign-in, so local only
+      - "127.0.0.1:6410:6410" # no encryption, so local only
+    healthcheck:
+      # The runtime image has bash but no curl.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  data:

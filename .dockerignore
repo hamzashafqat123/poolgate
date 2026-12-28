@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.postgres/
+.git/
+.github/
+.vs/
+.vscode/
+tests/
+
+docs/
+.env

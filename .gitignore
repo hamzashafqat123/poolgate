@@ -1,0 +1,25 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+publish/
+
+# Downloaded PostgreSQL binaries and temporary databases
+.postgres/
+
+# Test results
+TestResults/
+*.trx
+coverage*.xml
+
+# IDEs
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Secrets
+.env
+appsettings.*.local.json
